@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePortal } from "./portal-provider";
+import PushButton from "./push-button";
 
 const RANGES: RangeKey[] = ["ITD", "YTD", "MTD", "30"];
 
@@ -207,6 +208,8 @@ export default function TopBar() {
         >
           <SlidersHorizontal />
         </Button>
+
+        <PushButton />
 
         <ThemeToggle />
 
