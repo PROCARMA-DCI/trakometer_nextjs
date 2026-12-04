@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { fetching } from "@/lib/api/client";
-import type { RangeKey } from "@/lib/trakometer/types";
 import { decodeToken } from "@/lib/helpers";
+import type { RangeKey } from "@/lib/trakometer/types";
 import { Gauge, Loader2, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -41,6 +41,11 @@ interface PortalCtx {
    */
   unauthorized: (message?: string) => void;
   logout: () => Promise<void>;
+  /** Unread badges for the channel bar: loaded from notificationCounts, refreshed by the notification list. */
+  counts: Record<string, number | string | null | undefined> | undefined;
+  setCounts: (
+    c: Record<string, number | string | null | undefined> | undefined,
+  ) => void;
   /** Opened by the host app with `?id=<token>` (iframe) → the host owns sign-out, so hide ours. */
   embedded: boolean;
 }
@@ -67,6 +72,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
 
   const [status, setStatus] = useState<AuthStatus>("checking");
   const [deniedMessage, setDeniedMessage] = useState<string | null>(null);
+  const [counts, setCounts] = useState<PortalCtx["counts"]>();
   const router = useRouter();
   const showToast = (msg: string) => toast.success(msg);
 
@@ -95,7 +101,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       // The token is stripped from the URL, so remember it for reloads inside the same iframe.
       try {
         if (token) sessionStorage.setItem("embedded", "1");
-        setEmbedded(Boolean(token) || sessionStorage.getItem("embedded") === "1");
+        setEmbedded(
+          Boolean(token) || sessionStorage.getItem("embedded") === "1",
+        );
       } catch {
         setEmbedded(Boolean(token));
       }
@@ -118,7 +126,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       if (token) {
         // Token is saved → keep it out of the address bar / history.
         url.searchParams.delete(TOKEN_PARAM);
-        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+        window.history.replaceState(
+          null,
+          "",
+          url.pathname + url.search + url.hash,
+        );
       }
       setStatus("ready");
     })();
@@ -141,6 +153,29 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     await fetching({ url: "/api/auth/logout", showLoader: false });
     setStatus("denied");
   }, []);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    let cancelled = false;
+    (async () => {
+      const res = await fetching({
+        url: "/api/react/Trakometer/notificationCounts",
+        body: { dealer_title: searchTerm, fixed_parameter: range },
+        showLoader: false,
+      });
+      if (cancelled) return;
+      if (res.status === 401 || res.status === 403) {
+        unauthorized(res.message);
+        return;
+      }
+      if (!res.ok || res.success === false) return;
+      // Response shape unverified: accept { data: { counts } }, { data: {...} } or { counts }.
+      setCounts(res.data?.counts ?? res.counts ?? res.data);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [status, range, searchTerm, unauthorized]);
 
   if (status !== "ready") {
     return (
@@ -182,6 +217,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         showToast,
         unauthorized,
         logout,
+        counts,
+        setCounts,
         embedded,
       }}
     >

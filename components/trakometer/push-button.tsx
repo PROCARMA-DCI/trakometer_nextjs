@@ -11,7 +11,7 @@ import { toast } from "sonner";
 // Same-origin path; the catch-all proxy (app/api/[...slug]/route.ts) forwards it to
 // {BASE_URL}/push_subscription.php with the login token as the Authorization header.
 // TODO: confirm the final URL with the backend developer.
-const SUBSCRIBE_URL = "/api/push_subscription.php";
+const SUBSCRIBE_URL = "/api/pushsubscription/subscription";
 
 function urlBase64ToUint8Array(base64: string) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -79,7 +79,7 @@ export default function PushButton() {
         url: SUBSCRIBE_URL,
         method: "POST",
         body: {
-          authToken: token,
+          authToken: json.keys?.auth,
           contentEncoding:
             PushManager.supportedContentEncodings?.[0] ?? "aes128gcm",
           publicKey: json.keys?.p256dh,

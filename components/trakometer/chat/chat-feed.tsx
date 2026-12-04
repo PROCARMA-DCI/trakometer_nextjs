@@ -82,10 +82,9 @@ export function ChatFeedProvider<T = ChatListData>({
   feed: ChatFeed<T>;
   children: ReactNode;
 }) {
-  const { range, searchTerm, unauthorized } = usePortal();
+  const { range, searchTerm, unauthorized, counts, setCounts } = usePortal();
   const [rows, setRows] = useState<T[]>([]);
   const [total, setTotal] = useState<number | null>(null);
-  const [counts, setCounts] = useState<ChatCounts | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -154,7 +153,8 @@ export function ChatFeedProvider<T = ChatListData>({
         return;
       }
       const parsed = parse(res);
-      setCounts(parsed.counts);
+      // Only the notification list reports counts; keep the latest in the global state.
+      if (parsed.counts) setCounts(parsed.counts);
       setError(null);
       // The window's first page replaces the list; later pages are appended (infinite scroll).
       setRows((prev) =>
@@ -171,7 +171,7 @@ export function ChatFeedProvider<T = ChatListData>({
     // `page` changes together with `body` (offset), so it never fires on its own;
     // `from` only changes together with `page`, so it is read but not a trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, body, page, parse, reloadKey, unauthorized]);
+  }, [url, body, page, parse, reloadKey, unauthorized, setCounts]);
 
   // Refresh starts again from the first page.
   const reload = useCallback(() => {
